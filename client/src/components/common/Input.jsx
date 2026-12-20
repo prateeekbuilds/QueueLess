@@ -21,12 +21,12 @@ const Input = forwardRef(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-1.5">
+          <label htmlFor={inputId} className="block text-sm font-semibold text-gray-800 mb-1.5">
             {label}
-            {required && <span className="text-rose-500 ml-1">*</span>}
+            {required && <span className="text-brand-600 ml-1">*</span>}
           </label>
         )}
-        <div className="relative rounded-lg shadow-sm">
+        <div className="relative">
           {Icon && (
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
               <Icon className="w-4 h-4" />
@@ -37,13 +37,13 @@ const Input = forwardRef(
             ref={ref}
             type={type}
             className={clsx(
-              'block w-full rounded-lg border text-sm transition-colors duration-150',
-              'placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-offset-0',
-              Icon ? 'pl-10' : 'pl-3.5',
-              'pr-3.5 py-2.5',
+              'block w-full rounded-xl border-2 text-sm font-medium transition-colors duration-150',
+              'placeholder:text-gray-400 placeholder:font-normal focus:outline-none',
+              Icon ? 'pl-10' : 'pl-4',
+              'pr-4 py-3',
               error
-                ? 'border-rose-300 text-rose-900 focus:border-rose-500 focus:ring-rose-500 bg-rose-50/30'
-                : 'border-gray-300 text-gray-900 focus:border-blue-500 focus:ring-blue-500 bg-white hover:border-gray-400',
+                ? 'border-rose-300 text-rose-900 focus:border-rose-500 bg-rose-50/40'
+                : 'border-gray-200 text-gray-900 focus:border-gray-900 bg-white hover:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed',
               className
             )}
             {...props}
@@ -61,4 +61,3 @@ const Input = forwardRef(
 
 Input.displayName = 'Input';
 export default Input;
-

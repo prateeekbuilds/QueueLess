@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Phone, Layers, ArrowRight, Building, Smartphone } from 'lucide-react';
+import { Mail, Lock, User, Phone, ArrowRight, Building, Smartphone } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import Alert from '../../components/common/Alert';
+import AuthShell from '../../components/layout/AuthShell';
 
 export default function Register() {
   const [name, setName] = useState('');
@@ -56,134 +57,122 @@ export default function Register() {
     }
   };
 
+  const roles = [
+    { id: 'BUSINESS_ADMIN', icon: Building, title: 'Business', desc: 'Run queues and staff' },
+    { id: 'CUSTOMER', icon: Smartphone, title: 'Customer', desc: 'Track my tokens' },
+  ];
+
   return (
-    <div className="min-h-[calc(100vh-16rem)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50">
-      <div className="max-w-md w-full space-y-6 bg-white p-8 sm:p-10 rounded-2xl border border-gray-200/80 shadow-xl">
-        <div className="text-center">
-          <div className="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-md shadow-blue-500/20">
-            <Layers className="w-7 h-7" />
-          </div>
-          <h2 className="mt-4 text-2xl font-extrabold text-gray-900 tracking-tight">Create your account</h2>
-          <p className="mt-2 text-sm text-gray-600">
-            Get started with QueueLess virtual queue management
-          </p>
+    <AuthShell
+      title="Create your account."
+      subtitle="Free to start. Your first queue takes about two minutes."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to="/login" className="font-bold text-gray-900 underline decoration-brand-500 decoration-2 underline-offset-4 hover:text-brand-600">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      {errorMessage && (
+        <Alert type="error" onClose={() => setErrorMessage('')} className="mb-5">
+          {errorMessage}
+        </Alert>
+      )}
+
+      <div className="mb-6">
+        <span className="block text-sm font-semibold text-gray-800 mb-2">I'm signing up as</span>
+        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account type">
+          {roles.map((r) => {
+            const active = role === r.id;
+            const Icon = r.icon;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setRole(r.id)}
+                className={`p-3.5 text-left rounded-xl border-2 flex flex-col gap-1 transition-all ${
+                  active
+                    ? 'border-gray-900 bg-white shadow-pop-sm -translate-y-0.5'
+                    : 'border-gray-200 bg-white/60 hover:border-gray-400'
+                }`}
+              >
+                <span className="flex items-center gap-2 font-bold text-sm text-gray-900">
+                  <Icon className={`w-4 h-4 ${active ? 'text-brand-600' : 'text-gray-400'}`} />
+                  {r.title}
+                </span>
+                <span className="text-xs text-gray-500">{r.desc}</span>
+              </button>
+            );
+          })}
         </div>
+      </div>
 
-        {errorMessage && (
-          <Alert type="error" onClose={() => setErrorMessage('')}>
-            {errorMessage}
-          </Alert>
-        )}
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <Input
+          label="Full name"
+          type="text"
+          icon={User}
+          required
+          autoComplete="name"
+          placeholder="Jane Doe"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
 
-        {/* Role Selector */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">I am registering as:</label>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setRole('BUSINESS_ADMIN')}
-              className={`p-3 text-left rounded-xl border flex flex-col items-start gap-1 transition-all ${
-                role === 'BUSINESS_ADMIN'
-                  ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20 text-blue-900'
-                  : 'border-gray-200 hover:border-gray-300 text-gray-700'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-semibold text-xs">
-                <Building className="w-4 h-4 text-blue-600" />
-                Business Owner
-              </div>
-              <span className="text-[11px] text-gray-500">Manage queues & staff</span>
-            </button>
+        <Input
+          label="Email"
+          type="email"
+          icon={Mail}
+          required
+          autoComplete="email"
+          placeholder="jane@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
 
-            <button
-              type="button"
-              onClick={() => setRole('CUSTOMER')}
-              className={`p-3 text-left rounded-xl border flex flex-col items-start gap-1 transition-all ${
-                role === 'CUSTOMER'
-                  ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20 text-blue-900'
-                  : 'border-gray-200 hover:border-gray-300 text-gray-700'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-semibold text-xs">
-                <Smartphone className="w-4 h-4 text-blue-600" />
-                Customer
-              </div>
-              <span className="text-[11px] text-gray-500">Track tokens & queues</span>
-            </button>
-          </div>
-        </div>
+        <Input
+          label="Phone"
+          type="tel"
+          icon={Phone}
+          autoComplete="tel"
+          placeholder="Optional"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <Input
-            label="Full Name"
-            type="text"
-            icon={User}
-            required
-            placeholder="Jane Doe"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-
-          <Input
-            label="Email Address"
-            type="email"
-            icon={Mail}
-            required
-            autoComplete="email"
-            placeholder="jane@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <Input
-            label="Phone Number"
-            type="tel"
-            icon={Phone}
-            placeholder="+1 555-0123"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            helperText="Optional, for SMS notifications"
-          />
-
+        <div className="grid sm:grid-cols-2 gap-4">
           <Input
             label="Password"
             type="password"
             icon={Lock}
             required
-            placeholder="At least 8 characters"
+            autoComplete="new-password"
+            placeholder="8+ characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
 
           <Input
-            label="Confirm Password"
+            label="Confirm"
             type="password"
             icon={Lock}
             required
-            placeholder="Confirm your password"
+            autoComplete="new-password"
+            placeholder="Repeat it"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
-
-          <Button
-            type="submit"
-            loading={loading}
-            size="lg"
-            className="w-full mt-6 shadow-md shadow-blue-500/20"
-          >
-            Create Account
-            <ArrowRight className="w-4 h-4 ml-1" />
-          </Button>
-        </form>
-
-        <div className="text-center text-sm text-gray-600 pt-2 border-t border-gray-100">
-          Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-500">
-            Sign in
-          </Link>
         </div>
-      </div>
-    </div>
+
+        <Button type="submit" loading={loading} size="lg" className="w-full !mt-6">
+          Create account
+          <ArrowRight className="w-4 h-4" />
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
-

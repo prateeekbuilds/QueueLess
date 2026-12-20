@@ -1,11 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Users, Clock, AlertCircle, ArrowRight, Building, CheckCircle2, Layers } from 'lucide-react';
+import { Users, Clock, AlertCircle, ArrowRight } from 'lucide-react';
 import queueService from '../../services/queue.service';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import Alert from '../../components/common/Alert';
 import Spinner from '../../components/common/Spinner';
+import Logo from '../../components/common/Logo';
+
+function Shell({ children }) {
+  return (
+    <div className="min-h-screen bg-dots bg-gray-50 flex flex-col justify-center py-10 px-4 sm:px-6" style={{ '--ticket-bg': '#FAF8F3' }}>
+      {children}
+    </div>
+  );
+}
 
 export default function JoinQueue() {
   const { queueId } = useParams();
@@ -92,33 +101,33 @@ export default function JoinQueue() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <Shell>
         <div className="text-center">
-          <Spinner size="lg" className="text-blue-600 mb-3" />
-          <p className="text-sm font-medium text-gray-600">Loading queue information...</p>
+          <Spinner size="lg" className="text-brand-500 mb-3" />
+          <p className="text-sm font-semibold text-gray-600">Loading queue...</p>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   if (error && !queueInfo) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-gray-200 shadow-xl text-center">
-          <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-6 h-6" />
+      <Shell>
+        <div className="max-w-md w-full mx-auto bg-white rounded-3xl p-8 border-2 border-gray-900 shadow-pop text-center">
+          <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4 -rotate-3">
+            <AlertCircle className="w-7 h-7" />
           </div>
-          <h2 className="text-xl font-bold text-gray-900">Queue Not Found</h2>
+          <h2 className="font-display text-2xl font-extrabold text-gray-900">Queue not found</h2>
           <p className="text-sm text-gray-600 mt-2">{error}</p>
           <div className="mt-6">
             <Link to="/">
               <Button variant="secondary" className="w-full">
-                Back to Home
+                Back to home
               </Button>
             </Link>
           </div>
         </div>
-      </div>
+      </Shell>
     );
   }
 
@@ -128,68 +137,60 @@ export default function JoinQueue() {
   const cannotJoin = isPaused || isClosed || isFull;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6">
-      <div className="max-w-md w-full mx-auto space-y-6">
-        {/* Brand header */}
-        <div className="text-center">
-          <div className="inline-flex items-center gap-2 font-bold text-gray-900 text-lg mb-2">
-            <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white">
-              <Layers className="w-4 h-4" />
-            </div>
-            <span>Queue<span className="text-blue-600">Less</span></span>
-          </div>
-          <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Join Virtual Queue</h2>
-          <p className="text-sm text-gray-500 mt-1">Get your digital token in seconds</p>
+    <Shell>
+      <div className="max-w-md w-full mx-auto space-y-5">
+        <div className="flex justify-center">
+          <Logo markClass="w-8 h-8" textClass="text-gray-900 text-lg" />
         </div>
 
-        {/* Business and Queue Info Card */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-200/90 shadow-md">
-          <div className="flex items-start justify-between border-b border-gray-100 pb-4 mb-4">
-            <div>
-              <div className="text-xs uppercase font-semibold text-blue-600 tracking-wider">
+        {/* Queue info ticket */}
+        <div className="ticket rounded-3xl border-2 border-gray-900 shadow-pop px-6 pt-6 pb-7" style={{ '--cut': '55%' }}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-600">
                 {queueInfo?.business?.name || 'Business'}
-              </div>
-              <h1 className="text-xl font-bold text-gray-900 mt-0.5">{queueInfo?.name}</h1>
+              </p>
+              <h1 className="font-display font-extrabold text-3xl text-gray-900 leading-tight mt-1">
+                {queueInfo?.name}
+              </h1>
               {queueInfo?.description && (
-                <p className="text-xs text-gray-500 mt-1">{queueInfo.description}</p>
+                <p className="text-sm text-gray-500 mt-1.5">{queueInfo.description}</p>
               )}
             </div>
-
             <span
-              className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+              className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full ring-1 ring-inset ${
                 queueInfo?.status === 'ACTIVE'
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20'
-                  : 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20'
+                  ? 'bg-signal-400 text-gray-900 ring-gray-900/15'
+                  : 'bg-amber-50 text-amber-800 ring-amber-600/25'
               }`}
             >
-              {queueInfo?.status}
+              {queueInfo?.status === 'ACTIVE' ? 'Open' : queueInfo?.status}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-gray-100 text-center">
-              <span className="text-xs text-gray-500 flex items-center justify-center gap-1">
-                <Users className="w-3.5 h-3.5 text-blue-600" />
-                Waiting Now
+          <div className="mt-12 pt-5 border-t-2 border-dashed border-gray-300 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-gray-100 p-4">
+              <span className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5" />
+                Waiting now
               </span>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+              <div className="font-display text-4xl font-extrabold text-gray-900 mt-1">
                 {queueInfo?.waitingCount ?? 0}
               </div>
             </div>
-
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-gray-100 text-center">
-              <span className="text-xs text-gray-500 flex items-center justify-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
-                Est. Wait
+            <div className="rounded-2xl bg-gray-100 p-4">
+              <span className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                Est. wait
               </span>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
-                ~{queueInfo?.estimatedWaitTime ?? 0}m
+              <div className="font-display text-4xl font-extrabold text-gray-900 mt-1">
+                ~{queueInfo?.estimatedWaitTime ?? 0}
+                <span className="text-xl">m</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Error / Alert */}
         {error && (
           <Alert type="error" onClose={() => setError('')}>
             {error}
@@ -197,24 +198,32 @@ export default function JoinQueue() {
         )}
 
         {isPaused && (
-          <Alert type="warning" title="Queue Currently Paused">
-            The business has temporarily paused new check-ins. Please check back shortly.
+          <Alert type="warning" title="Queue paused">
+            The business paused new check-ins for now. Please check back shortly.
+          </Alert>
+        )}
+
+        {isClosed && (
+          <Alert type="warning" title="Queue closed">
+            This queue isn't accepting new check-ins right now.
           </Alert>
         )}
 
         {isFull && (
-          <Alert type="warning" title="Queue at Max Capacity">
-            This queue has reached its maximum capacity limit ({queueInfo?.maxCapacity} customers). Please wait until tokens advance.
+          <Alert type="warning" title="Queue is full">
+            This queue has reached its limit ({queueInfo?.maxCapacity} people). Try again once tokens move along.
           </Alert>
         )}
 
-        {/* Check-in Form */}
-        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-200/90 shadow-md">
+        {/* Check-in form */}
+        <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-gray-900 shadow-pop">
+          <h2 className="font-display font-extrabold text-xl text-gray-900 mb-4">Get your token</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
-              label="Your Full Name"
+              label="Your name"
               type="text"
               required
+              autoComplete="name"
               placeholder="e.g. Alex Morgan"
               disabled={cannotJoin}
               value={customerName}
@@ -222,33 +231,33 @@ export default function JoinQueue() {
             />
 
             <Input
-              label="Phone Number (Optional)"
+              label="Phone (optional)"
               type="tel"
-              placeholder="e.g. +1 555-0123"
+              autoComplete="tel"
+              placeholder="e.g. +91 98765 43210"
               disabled={cannotJoin}
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
-              helperText="We'll notify you if SMS alerts are enabled"
             />
 
             <Button
               type="submit"
+              variant="accent"
               disabled={cannotJoin}
               loading={submitting}
               size="lg"
-              className="w-full mt-4 shadow-md shadow-blue-500/20"
+              className="w-full !mt-6 border-2 border-gray-900"
             >
-              Get Digital Token
-              <ArrowRight className="w-4 h-4 ml-1" />
+              Join the queue
+              <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
 
           <p className="text-[11px] text-gray-400 text-center mt-4">
-            By joining, you agree to receive digital queue status updates on this device.
+            Your token is saved on this device, so you can close the page and come back.
           </p>
         </div>
       </div>
-    </div>
+    </Shell>
   );
 }
-
