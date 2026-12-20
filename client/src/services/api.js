@@ -1,5 +1,14 @@
 const TOKEN_KEY = 'queueless_token';
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+if (import.meta.env.PROD && !API_BASE_URL) {
+  console.error(
+    '[QueueLess] VITE_API_URL is not set for this production build. API calls will go to the ' +
+      'frontend host and fail. Set VITE_API_URL in your hosting provider and redeploy.'
+  );
+}
+
+export const UNAUTHORIZED_EVENT = 'queueless:unauthorized';
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -46,6 +55,8 @@ async function request(endpoint, options = {}) {
   if (response.status === 401) {
     if (token && !endpoint.includes('/api/auth/login') && !endpoint.includes('/api/auth/register')) {
       clearToken();
+      // Let the auth context drop the stale session immediately instead of on next reload.
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
   }
 

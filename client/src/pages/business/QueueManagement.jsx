@@ -65,11 +65,13 @@ export default function QueueManagement() {
 
     socket.on('queue:updated', handleRealtimeUpdate);
     socket.on('entry:updated', handleRealtimeUpdate);
+    socket.on('connect', handleRealtimeUpdate); // refetch after a dropped connection
 
     return () => {
       socket.emit('leave-queue-room', queueId);
       socket.off('queue:updated', handleRealtimeUpdate);
       socket.off('entry:updated', handleRealtimeUpdate);
+      socket.off('connect', handleRealtimeUpdate);
     };
   }, [socket, queueId, fetchQueue]);
 

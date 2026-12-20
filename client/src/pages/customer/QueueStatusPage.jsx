@@ -69,11 +69,13 @@ export default function QueueStatusPage() {
 
     socket.on('queue:updated', handleUpdate);
     socket.on('entry:updated', handleUpdate);
+    socket.on('connect', handleUpdate); // refetch after a dropped connection
 
     return () => {
       socket.emit('leave-queue-room', queueId);
       socket.off('queue:updated', handleUpdate);
       socket.off('entry:updated', handleUpdate);
+      socket.off('connect', handleUpdate);
     };
   }, [socket, queueId, fetchEntry]);
 
