@@ -273,6 +273,63 @@ Events emitted to clients:
 
 ---
 
+## 🚀 Deployment
+
+QueueLess has two parts that deploy to **different** places:
+
+| Part | Where | Why |
+|------|-------|-----|
+| `client/` (React + Vite) | **Vercel** | Static site |
+| `server/` (Express + Socket.io) | **Render / Railway / Fly** | Needs a long-lived process for WebSockets, so it cannot run as Vercel serverless functions |
+| Database | **Neon / Supabase / Render Postgres** | Any PostgreSQL 14+ |
+
+### 1. Database
+Create a Postgres database and copy its connection string (use the pooled/`sslmode=require` URL if the provider gives one).
+
+### 2. Backend (Render)
+`render.yaml` in the repo root is a ready-made blueprint (New → Blueprint). Or create a Web Service by hand:
+
+- **Build command:** `cd server && npm install && npx prisma generate --schema=../prisma/schema.prisma`
+- **Start command:** `cd server && npx prisma db push --schema=../prisma/schema.prisma --skip-generate && node src/app.js`
+- **Health check path:** `/api/health` (returns 503 if the database is unreachable)
+
+Environment variables:
+
+| Variable | Notes |
+|----------|-------|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | From step 1 |
+| `JWT_SECRET` | **Required**, min 32 chars. The server refuses to start without it. `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `CLIENT_URL` | Your Vercel URL(s), comma-separated, e.g. `https://queueless.vercel.app,https://*.vercel.app`. Used for CORS **and** Socket.io; anything else is blocked |
+| `APP_TIMEZONE` | Default `Asia/Kolkata`. Controls "today" and peak hours in analytics |
+
+> Free-tier Render services sleep when idle, so the first request (and the first WebSocket connection) after a quiet period can take ~30-60 s.
+
+### 3. Frontend (Vercel)
+Import the repo and set **Root Directory** to `client`. Add these environment variables **before the first build** (Vite bakes them in at build time):
+
+- `VITE_API_URL` = your backend URL, e.g. `https://queueless-api.onrender.com` (no trailing slash)
+- `VITE_SOCKET_URL` = same URL (optional, defaults to `VITE_API_URL`)
+
+If you forget `VITE_API_URL`, API calls go to the Vercel site itself (the SPA rewrite answers with `index.html`) and everything fails. The app logs a console error when this happens. Changing the variable requires a **redeploy**.
+
+### 4. First admin account
+`PLATFORM_ADMIN` cannot be self-registered. Create one directly in the database (or run `npm run db:seed` against a **local/demo** database only). The seed script refuses to run when `NODE_ENV=production` unless `ALLOW_SEED=true`, because it creates accounts with publicly known passwords.
+
+### 5. Recommended next step: switch from `db push` to migrations
+`db push` is convenient but has no history. On your own machine, with the database running:
+
+```bash
+npx prisma migrate dev --name init          # creates prisma/migrations/
+git add prisma/migrations && git commit -m "chore(db): add baseline migration"
+# existing databases created with db push: mark the baseline as applied once
+npx prisma migrate resolve --applied <migration_folder_name>
+```
+Then change the Render start command to `npx prisma migrate deploy --schema=../prisma/schema.prisma && node src/app.js`.
+
+### Scaling note
+Socket.io rooms live in memory, so run **one** backend instance. To scale horizontally add the `@socket.io/redis-adapter`.
+
 ## 🧪 Testing the Complete Workflow
 
 1. **Sign in as Business Admin**:
