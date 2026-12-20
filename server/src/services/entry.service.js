@@ -103,6 +103,28 @@ export const joinQueue = async (queueId, { customerName, customerPhone, customer
 };
 
 /**
+ * A logged-in customer's own tokens (most recent first), for the "My Queue Activity" page.
+ */
+export const getMyEntries = async (userId) => {
+  const entries = await prisma.queueEntry.findMany({
+    where: { customerId: userId },
+    orderBy: { joinedAt: 'desc' },
+    take: 30,
+    select: {
+      id: true,
+      queueId: true,
+      tokenNumber: true,
+      status: true,
+      joinedAt: true,
+      calledAt: true,
+      servedAt: true,
+      queue: { select: { name: true, business: { select: { name: true } } } },
+    },
+  });
+  return entries;
+};
+
+/**
  * Get Public/Live Status of Queue
  */
 export const getQueueStatus = async (queueId) => {
@@ -499,6 +521,7 @@ export const completeService = async (entryId, user) => {
 };
 
 export default {
+  getMyEntries,
   joinQueue,
   getQueueStatus,
   getEntryStatus,

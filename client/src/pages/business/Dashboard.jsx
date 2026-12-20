@@ -112,17 +112,23 @@ export default function Dashboard() {
             <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-5">
               <Building className="w-8 h-8" />
             </div>
-            <h2 className="text-xl font-bold text-gray-900">Set Up Your Business</h2>
+            <h2 className="text-xl font-bold text-gray-900">
+              {user?.role === 'STAFF' ? 'No business linked yet' : 'Set Up Your Business'}
+            </h2>
             <p className="text-sm text-gray-600 mt-2">
-              To begin managing virtual queues, register your business profile.
+              {user?.role === 'STAFF'
+                ? 'Ask the business owner to add your email under Staff Management, then refresh this page.'
+                : 'To begin managing virtual queues, register your business profile.'}
             </p>
-            <div className="mt-6">
-              <Link to="/dashboard/settings">
-                <Button size="lg" icon={Plus}>
-                  Create Business Profile
-                </Button>
-              </Link>
-            </div>
+            {user?.role !== 'STAFF' && (
+              <div className="mt-6">
+                <Link to="/dashboard/settings">
+                  <Button size="lg" icon={Plus}>
+                    Create Business Profile
+                  </Button>
+                </Link>
+              </div>
+            )}
           </Card>
         </div>
       </DashboardLayout>
@@ -134,11 +140,13 @@ export default function Dashboard() {
       title={`${activeBusiness?.name || 'Business'} Dashboard`}
       subtitle="Overview of your virtual lines, waiting visitors, and operations"
       actions={
-        <Link to="/dashboard/queues/new">
-          <Button size="sm" icon={Plus}>
-            Create Queue
-          </Button>
-        </Link>
+        user?.role !== 'STAFF' && (
+          <Link to="/dashboard/queues/new">
+            <Button size="sm" icon={Plus}>
+              Create Queue
+            </Button>
+          </Link>
+        )
       }
     >
       <div className="space-y-8">

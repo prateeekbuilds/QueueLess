@@ -21,7 +21,7 @@ router.get(
 
 router.get(
   '/dashboard/:businessId',
-  authorize('BUSINESS_ADMIN', 'PLATFORM_ADMIN'),
+  authorize('BUSINESS_ADMIN', 'STAFF', 'PLATFORM_ADMIN'),
   analyticsController.getDashboardSummary
 );
 

@@ -20,6 +20,7 @@ import Badge from '../../components/common/Badge';
 import Alert from '../../components/common/Alert';
 import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
+import useTurnAlerts from '../../hooks/useTurnAlerts';
 
 export default function QueueStatusPage() {
   const { queueId, entryId } = useParams();
@@ -78,6 +79,9 @@ export default function QueueStatusPage() {
       socket.off('connect', handleUpdate);
     };
   }, [socket, queueId, fetchEntry]);
+
+  // Browser notification + vibration when the token is called / nearly up
+  const alerts = useTurnAlerts(entry);
 
   // Leave queue action
   const handleLeaveQueue = async () => {
@@ -157,6 +161,17 @@ export default function QueueStatusPage() {
             <span>{refreshing ? 'Syncing...' : 'Sync'}</span>
           </button>
         </div>
+
+        {/* Offer alerts while waiting so the customer doesn't have to keep the screen on */}
+        {alerts.canAsk && entry.status === 'WAITING' && (
+          <button
+            onClick={alerts.enable}
+            className="w-full flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 active:scale-[0.99] transition-all"
+          >
+            <Bell className="w-4 h-4" />
+            Alert me when it's almost my turn
+          </button>
+        )}
 
         {/* CALLED Call-to-action Notification Banner */}
         {isCalled && (

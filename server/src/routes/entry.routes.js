@@ -52,6 +52,8 @@ const joinLimiter = rateLimit({
 // -----------------------------------------------------------------------------
 router.post('/queues/:id/join', joinLimiter, optionalAuth, validate(joinQueueSchema), entryController.joinQueue);
 router.get('/queues/:id/status', entryController.getQueueStatus);
+// Must be registered before '/entries/:id' or "mine" would be treated as an entry id.
+router.get('/entries/mine', authenticate, entryController.getMyEntries);
 router.get('/entries/:id', entryController.getEntryStatus);
 router.delete('/entries/:id', optionalAuth, entryController.leaveQueue);
 

@@ -11,7 +11,8 @@
     "prisma:seed": "node ../prisma/seed.js",
     "build": "prisma generate --schema=../prisma/schema.prisma",
     "postinstall": "prisma generate --schema=../prisma/schema.prisma",
-    "prisma:deploy": "prisma migrate deploy --schema=../prisma/schema.prisma"
+    "prisma:deploy": "prisma migrate deploy --schema=../prisma/schema.prisma",
+    "test": "node --test"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

@@ -20,6 +20,15 @@ export const joinQueue = async (req, res, next) => {
   }
 };
 
+export const getMyEntries = async (req, res, next) => {
+  try {
+    const entries = await entryService.getMyEntries(req.user.id);
+    res.status(200).json({ success: true, data: { entries } });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getQueueStatus = async (req, res, next) => {
   try {
     const status = await entryService.getQueueStatus(req.params.id);
@@ -110,6 +119,7 @@ export const completeService = async (req, res, next) => {
 };
 
 export default {
+  getMyEntries,
   joinQueue,
   getQueueStatus,
   getEntryStatus,

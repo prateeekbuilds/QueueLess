@@ -33,7 +33,8 @@ router.post(
   businessController.createBusiness
 );
 
-router.get('/mine', authorize('BUSINESS_ADMIN', 'PLATFORM_ADMIN'), businessController.getMyBusinesses);
+// STAFF need this too: their dashboard loads the business they were added to.
+router.get('/mine', authorize('BUSINESS_ADMIN', 'STAFF', 'PLATFORM_ADMIN'), businessController.getMyBusinesses);
 
 router.get('/:id', businessController.getBusinessById);
 
