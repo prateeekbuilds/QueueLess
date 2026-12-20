@@ -29,7 +29,7 @@ export default function LiveTicket() {
     <div className="relative mx-auto w-full max-w-[340px]">
       {/* floating chips */}
       <div
-        className="hidden sm:flex absolute -left-14 top-10 z-20 items-center gap-2 rounded-2xl bg-white border-2 border-gray-900 shadow-pop-sm px-3.5 py-2.5 animate-float-slow"
+        className="hidden sm:flex absolute -left-16 -top-3 z-20 items-center gap-2 rounded-2xl bg-white border-2 border-gray-900 shadow-pop-sm px-3.5 py-2.5 animate-float-slow"
         style={{ '--r': '-4deg' }}
       >
         <span className="w-8 h-8 rounded-lg bg-brand-500 text-white flex items-center justify-center">
@@ -42,7 +42,7 @@ export default function LiveTicket() {
       </div>
 
       <div
-        className="hidden sm:flex absolute -right-10 bottom-24 z-20 items-center gap-2 rounded-full bg-signal-400 border-2 border-gray-900 shadow-pop-sm px-3.5 py-2 animate-float"
+        className="hidden sm:flex absolute -right-8 -bottom-3 z-20 items-center gap-2 rounded-full bg-signal-400 border-2 border-gray-900 shadow-pop-sm px-3.5 py-2 animate-float"
         style={{ '--r': '3deg' }}
       >
         <span className="w-2 h-2 rounded-full bg-gray-900 animate-pulse" />
