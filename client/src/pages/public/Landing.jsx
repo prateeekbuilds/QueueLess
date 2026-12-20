@@ -166,7 +166,7 @@ export default function Landing() {
             </h2>
           </div>
 
-          <div className="mt-14 grid grid-cols-1 md:grid-cols-6 gap-5 auto-rows-[minmax(0,1fr)]">
+          <div className="mt-14 grid grid-cols-1 md:grid-cols-6 gap-5 md:auto-rows-fr">
             {/* big orange */}
             <div className="md:col-span-3 relative overflow-hidden rounded-3xl border-2 border-gray-900 bg-brand-500 p-8 text-white shadow-pop">
               <QrCode className="w-10 h-10" />
@@ -295,9 +295,9 @@ export default function Landing() {
       {/* CTA */}
       <section className="px-4 sm:px-6 lg:px-8 pb-24">
         <div className="relative max-w-7xl mx-auto overflow-hidden rounded-[2rem] border-2 border-gray-900 bg-gray-900 px-6 py-16 sm:px-14 sm:py-20 text-center shadow-pop">
-          <div className="absolute -left-16 -top-16 w-64 h-64 rounded-full bg-brand-500" />
-          <div className="absolute -right-10 -bottom-20 w-72 h-72 rounded-full bg-signal-400" />
-          <div className="relative">
+          <div className="absolute -left-24 -top-24 w-48 h-48 sm:-left-16 sm:-top-16 sm:w-64 sm:h-64 rounded-full bg-brand-500" />
+          <div className="absolute -right-24 -bottom-24 w-48 h-48 sm:-right-10 sm:-bottom-20 sm:w-72 sm:h-72 rounded-full bg-signal-400" />
+          <div className="relative z-10">
             <h2 className="font-display font-extrabold text-4xl sm:text-6xl text-white leading-[1.02] tracking-tight max-w-3xl mx-auto">
               Give your customers their time back.
             </h2>
