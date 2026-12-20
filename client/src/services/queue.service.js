@@ -13,6 +13,10 @@ const queueService = {
     return api.get(`/api/queues/${queueId}/status`);
   },
 
+  getMyEntries() {
+    return api.get('/api/entries/mine');
+  },
+
   getEntryStatus(entryId) {
     return api.get(`/api/entries/${entryId}`);
   },

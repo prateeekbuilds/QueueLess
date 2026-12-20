@@ -22,9 +22,14 @@ const authLimiter = rateLimit({
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters'),
   email: z.string().trim().email('Please provide a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(72, 'Password must be at most 72 characters'),
   phone: z.string().trim().optional().nullable(),
-  role: z.enum(['CUSTOMER', 'STAFF', 'BUSINESS_ADMIN', 'PLATFORM_ADMIN']).optional(),
+  // Privileged roles can never be self-assigned. STAFF is granted by a business owner
+  // (addStaff) and PLATFORM_ADMIN is created manually in the database.
+  role: z.enum(['CUSTOMER', 'BUSINESS_ADMIN']).optional(),
 });
 
 const loginSchema = z.object({

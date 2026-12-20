@@ -2,6 +2,7 @@ import prisma from '../utils/prisma.js';
 import AppError from '../utils/AppError.js';
 import { emitQueueUpdate, emitEntryUpdate } from '../socket/index.js';
 import { calculateEstimatedWaitTime, calculateEntryPositionAndWait } from './waitTime.service.js';
+import { assertQueueAccess, assertEntryAccess } from '../utils/access.js';
 
 /**
  * Customer Joins Queue with Atomic Token Generation
@@ -23,63 +24,42 @@ export const joinQueue = async (queueId, { customerName, customerPhone, customer
     throw AppError.badRequest(`Cannot join queue. Current queue status is ${queue.status}`);
   }
 
-  // 2. Prevent duplicate active queue entries if user is authenticated or matching phone
-  if (customerId) {
-    const existingActiveEntry = await prisma.queueEntry.findFirst({
-      where: {
-        queueId,
-        customerId,
-        status: { in: ['WAITING', 'CALLED', 'SERVING'] },
-      },
-    });
-
-    if (existingActiveEntry) {
-      throw AppError.conflict('You already have an active token in this queue');
-    }
-  } else if (customerPhone) {
-    const existingByPhone = await prisma.queueEntry.findFirst({
-      where: {
-        queueId,
-        customerPhone: customerPhone.trim(),
-        status: { in: ['WAITING', 'CALLED', 'SERVING'] },
-      },
-    });
-
-    if (existingByPhone) {
-      throw AppError.conflict('A token is already active for this phone number in this queue');
-    }
-  }
-
-  // 3. Atomically check capacity and increment token inside an interactive transaction
+  // 2. Everything that must stay consistent happens in ONE transaction.
+  //    Incrementing the token first takes a row lock on the queue, so concurrent joins are
+  //    serialized: capacity and duplicate checks can't be raced past, and a rejected join rolls
+  //    the increment back (no skipped token numbers).
   const result = await prisma.$transaction(async (tx) => {
-    // Count current waiting entries
-    const waitingCount = await tx.queueEntry.count({
-      where: {
-        queueId,
-        status: 'WAITING',
-      },
+    const updatedQueue = await tx.queue.update({
+      where: { id: queueId },
+      data: { currentToken: { increment: 1 } },
+      select: { currentToken: true },
     });
 
+    const activeStatuses = ['WAITING', 'CALLED', 'SERVING'];
+
+    if (customerId) {
+      const existing = await tx.queueEntry.findFirst({
+        where: { queueId, customerId, status: { in: activeStatuses } },
+        select: { id: true },
+      });
+      if (existing) throw AppError.conflict('You already have an active token in this queue');
+    } else if (customerPhone && customerPhone.trim()) {
+      const existing = await tx.queueEntry.findFirst({
+        where: { queueId, customerPhone: customerPhone.trim(), status: { in: activeStatuses } },
+        select: { id: true },
+      });
+      if (existing) {
+        throw AppError.conflict('A token is already active for this phone number in this queue');
+      }
+    }
+
+    const waitingCount = await tx.queueEntry.count({ where: { queueId, status: 'WAITING' } });
     if (waitingCount >= queue.maxCapacity) {
       throw AppError.badRequest('Queue is currently at full capacity. Please try again later.');
     }
 
-    // Atomic increment of currentToken on Queue
-    const updatedQueue = await tx.queue.update({
-      where: { id: queueId },
-      data: {
-        currentToken: {
-          increment: 1,
-        },
-      },
-      select: {
-        currentToken: true,
-      },
-    });
-
     const tokenNumber = updatedQueue.currentToken;
 
-    // Create entry with the unique token number
     const entry = await tx.queueEntry.create({
       data: {
         queueId,
@@ -90,13 +70,7 @@ export const joinQueue = async (queueId, { customerName, customerPhone, customer
         status: 'WAITING',
       },
       include: {
-        queue: {
-          include: {
-            business: {
-              select: { id: true, name: true },
-            },
-          },
-        },
+        queue: { include: { business: { select: { id: true, name: true } } } },
       },
     });
 
@@ -129,6 +103,28 @@ export const joinQueue = async (queueId, { customerName, customerPhone, customer
 };
 
 /**
+ * A logged-in customer's own tokens (most recent first), for the "My Queue Activity" page.
+ */
+export const getMyEntries = async (userId) => {
+  const entries = await prisma.queueEntry.findMany({
+    where: { customerId: userId },
+    orderBy: { joinedAt: 'desc' },
+    take: 30,
+    select: {
+      id: true,
+      queueId: true,
+      tokenNumber: true,
+      status: true,
+      joinedAt: true,
+      calledAt: true,
+      servedAt: true,
+      queue: { select: { name: true, business: { select: { name: true } } } },
+    },
+  });
+  return entries;
+};
+
+/**
  * Get Public/Live Status of Queue
  */
 export const getQueueStatus = async (queueId) => {
@@ -143,10 +139,10 @@ export const getQueueStatus = async (queueId) => {
           status: { in: ['WAITING', 'CALLED', 'SERVING'] },
         },
         orderBy: { tokenNumber: 'asc' },
+        // PUBLIC endpoint: token numbers and states only. Entry ids double as the guest's
+        // capability to cancel their own token, and names/phones are personal data.
         select: {
-          id: true,
           tokenNumber: true,
-          customerName: true,
           status: true,
           joinedAt: true,
           calledAt: true,
@@ -222,8 +218,11 @@ export const getEntryStatus = async (entryId) => {
     select: { tokenNumber: true, status: true },
   });
 
+  // Never echo contact details or the linked account back through an id-addressed public endpoint.
+  const { customerPhone, customerId, ...publicEntry } = entry;
+
   return {
-    ...entry,
+    ...publicEntry,
     peopleAhead,
     estimatedWaitMinutes,
     currentlyServingToken: activeServing ? activeServing.tokenNumber : null,
@@ -233,7 +232,7 @@ export const getEntryStatus = async (entryId) => {
 /**
  * Customer Leaves Queue (Cancel Entry)
  */
-export const leaveQueue = async (entryId, customerId = null) => {
+export const leaveQueue = async (entryId, user = null) => {
   const entry = await prisma.queueEntry.findUnique({
     where: { id: entryId },
   });
@@ -246,8 +245,9 @@ export const leaveQueue = async (entryId, customerId = null) => {
     throw AppError.badRequest(`Cannot cancel an entry that is ${entry.status}`);
   }
 
-  // If authenticated customerId provided, ensure ownership
-  if (customerId && entry.customerId && entry.customerId !== customerId) {
+  // Entries linked to an account can only be cancelled by that account. Guest entries have no
+  // owner, so the (unlisted, unguessable) entry id is the capability, as before.
+  if (entry.customerId && (!user || user.id !== entry.customerId)) {
     throw AppError.forbidden('You can only leave queues you have joined');
   }
 
@@ -281,29 +281,36 @@ export const leaveQueue = async (entryId, customerId = null) => {
 /**
  * Call Next Customer
  */
-export const callNext = async (queueId, staffUserId) => {
-  // Find next waiting customer
-  const nextEntry = await prisma.queueEntry.findFirst({
-    where: {
-      queueId,
-      status: 'WAITING',
-    },
-    orderBy: { tokenNumber: 'asc' },
-  });
+export const callNext = async (queueId, user) => {
+  await assertQueueAccess(queueId, user);
 
-  if (!nextEntry) {
-    throw AppError.badRequest('No customers currently waiting in this queue');
-  }
+  // Claim the next waiting entry atomically: the conditional updateMany only succeeds for ONE
+  // caller, so two staff pressing "Call next" at once can never call the same customer.
+  const updated = await prisma.$transaction(async (tx) => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const nextEntry = await tx.queueEntry.findFirst({
+        where: { queueId, status: 'WAITING' },
+        orderBy: { tokenNumber: 'asc' },
+        select: { id: true },
+      });
 
-  const updated = await prisma.queueEntry.update({
-    where: { id: nextEntry.id },
-    data: {
-      status: 'CALLED',
-      calledAt: new Date(),
-    },
-    include: {
-      queue: { select: { id: true, name: true, businessId: true } },
-    },
+      if (!nextEntry) {
+        throw AppError.badRequest('No customers currently waiting in this queue');
+      }
+
+      const claimed = await tx.queueEntry.updateMany({
+        where: { id: nextEntry.id, status: 'WAITING' },
+        data: { status: 'CALLED', calledAt: new Date() },
+      });
+
+      if (claimed.count === 1) {
+        return tx.queueEntry.findUnique({
+          where: { id: nextEntry.id },
+          include: { queue: { select: { id: true, name: true, businessId: true } } },
+        });
+      }
+    }
+    throw AppError.conflict('The queue is busy, please try again');
   });
 
   // Broadcast real-time notification
@@ -325,14 +332,8 @@ export const callNext = async (queueId, staffUserId) => {
 /**
  * Skip Customer
  */
-export const skipEntry = async (entryId, staffUserId) => {
-  const entry = await prisma.queueEntry.findUnique({
-    where: { id: entryId },
-  });
-
-  if (!entry) {
-    throw AppError.notFound('Queue entry not found');
-  }
+export const skipEntry = async (entryId, user) => {
+  const entry = await assertEntryAccess(entryId, user);
 
   if (entry.status !== 'CALLED' && entry.status !== 'WAITING') {
     throw AppError.badRequest(`Cannot skip entry with status ${entry.status}. Must be WAITING or CALLED.`);
@@ -444,7 +445,9 @@ export const startService = async (entryId, staffUserId) => {
 /**
  * Complete Service for Customer
  */
-export const completeService = async (entryId, staffUserId) => {
+export const completeService = async (entryId, user) => {
+  await assertEntryAccess(entryId, user);
+
   const entry = await prisma.queueEntry.findUnique({
     where: { id: entryId },
     include: {
@@ -452,10 +455,6 @@ export const completeService = async (entryId, staffUserId) => {
       queue: true,
     },
   });
-
-  if (!entry) {
-    throw AppError.notFound('Queue entry not found');
-  }
 
   if (entry.status !== 'SERVING') {
     throw AppError.badRequest(`Cannot complete service for entry with status ${entry.status}. Must be SERVING.`);
@@ -522,6 +521,7 @@ export const completeService = async (entryId, staffUserId) => {
 };
 
 export default {
+  getMyEntries,
   joinQueue,
   getQueueStatus,
   getEntryStatus,

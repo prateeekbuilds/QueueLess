@@ -1,16 +1,44 @@
 import prisma from '../utils/prisma.js';
 import AppError from '../utils/AppError.js';
+import { APP_TIMEZONE } from '../config/env.js';
+import { assertBusinessAccess } from '../utils/access.js';
+
+const tzParts = (date) => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: APP_TIMEZONE,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(date);
+  const get = (type) => parseInt(parts.find((x) => x.type === type).value, 10);
+  return {
+    year: get('year'),
+    month: get('month'),
+    day: get('day'),
+    hour: get('hour'),
+    minute: get('minute'),
+    second: get('second'),
+  };
+};
+
+/** Hour of day (0-23) in the configured business timezone, not the server's. */
+export const hourInTz = (date) => tzParts(new Date(date)).hour;
 
 /**
- * Get start and end of "today" in local server time.
+ * Start and end of "today" in the configured business timezone (APP_TIMEZONE, default Asia/Kolkata).
+ * Cloud servers run in UTC, so using server-local time would shift "today" by hours.
  */
-const getTodayRange = () => {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-
+export const getTodayRange = () => {
+  const now = new Date();
+  const p = tzParts(now);
+  const wallNowAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  const offsetMs = wallNowAsUtc - Math.floor(now.getTime() / 1000) * 1000;
+  const start = new Date(Date.UTC(p.year, p.month - 1, p.day, 0, 0, 0) - offsetMs);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
   return { start, end };
 };
 
@@ -120,7 +148,7 @@ export const getBusinessAnalytics = async (businessId, userId, userRole) => {
   // 6. Peak hours breakdown (by hour of day: 0..23)
   const hourCounts = {};
   entriesToday.forEach((e) => {
-    const hour = new Date(e.joinedAt).getHours();
+    const hour = hourInTz(e.joinedAt);
     hourCounts[hour] = (hourCounts[hour] || 0) + 1;
   });
 
@@ -268,17 +296,12 @@ export const getQueueAnalytics = async (queueId, userId, userRole) => {
  * High-level Dashboard Summary for Business Admin
  */
 export const getDashboardSummary = async (businessId, userId, userRole) => {
+  await assertBusinessAccess(businessId, { id: userId, role: userRole });
+
   const business = await prisma.business.findUnique({
     where: { id: businessId },
-    include: {
-      staff: true,
-      queues: true,
-    },
+    include: { queues: true },
   });
-
-  if (!business) {
-    throw AppError.notFound('Business not found');
-  }
 
   const { start: todayStart, end: todayEnd } = getTodayRange();
   const queueIds = business.queues.map((q) => q.id);

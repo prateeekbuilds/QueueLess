@@ -1,6 +1,14 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
+
+// The seed creates accounts with PUBLIC, well-known passwords (including a PLATFORM_ADMIN).
+// Never let it run against a production database by accident.
+if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED !== 'true') {
+  console.error('Refusing to seed: NODE_ENV=production. Set ALLOW_SEED=true only for a throwaway demo database.');
+  process.exit(1);
+}
+
 const prisma = new PrismaClient();
 
 async function main() {

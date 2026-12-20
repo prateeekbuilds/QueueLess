@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../utils/prisma.js';
 import AppError from '../utils/AppError.js';
+import { JWT_SECRET } from '../config/env.js';
 
 /**
  * Authentication middleware.
@@ -18,8 +19,7 @@ export const authenticate = async (req, res, next) => {
       return next(AppError.unauthorized('No authentication token provided'));
     }
 
-    const jwtSecret = process.env.JWT_SECRET || 'queueless-default-jwt-secret-key-32chars';
-    const decoded = jwt.verify(token, jwtSecret);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },

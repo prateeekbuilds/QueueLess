@@ -1,5 +1,7 @@
-import 'dotenv/config';
+import { NODE_ENV, isProduction, corsOriginCallback } from './config/env.js';
 import express from 'express';
+import helmet from 'helmet';
+import prisma from './utils/prisma.js';
 import http from 'http';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -16,16 +18,19 @@ import AppError from './utils/AppError.js';
 const app = express();
 const httpServer = http.createServer(app);
 
+// Behind Render/Railway/Fly/Vercel proxies the real client IP is in X-Forwarded-For.
+// Without this, every user shares the proxy's IP and hits the same rate-limit bucket.
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(helmet());
+
 // Initialize Socket.io
 initializeSocket(httpServer);
 
-// Robust CORS configuration supporting Vercel and all client origins
+// CORS: only the origins listed in CLIENT_URL (comma-separated, supports https://*.vercel.app)
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow any origin for maximum deployment flexibility
-      callback(null, true);
-    },
+    origin: corsOriginCallback,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
@@ -46,16 +51,27 @@ const globalLimiter = rateLimit({
 app.use('/api', globalLimiter);
 
 // Body parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'QueueLess API is healthy and connected',
-    timestamp: new Date().toISOString(),
-  });
+app.get('/api/health', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({
+      success: true,
+      message: 'QueueLess API is healthy and connected',
+      database: 'up',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    res.status(503).json({
+      success: false,
+      message: 'API is running but the database is unreachable',
+      database: 'down',
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 // Root welcome endpoint
@@ -84,11 +100,11 @@ app.use(errorHandler);
 
 // Start server
 const PORT = process.env.PORT || 3001;
-if (process.env.NODE_ENV !== 'test') {
+if (NODE_ENV !== 'test') {
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 QueueLess Server running on port ${PORT}`);
     console.log(`📡 Socket.io ready for real-time connections`);
-    console.log(`🌐 API Base URL: http://localhost:${PORT}/api`);
+    if (!isProduction) console.log(`🌐 API Base URL: http://localhost:${PORT}/api`);
   });
 }
 

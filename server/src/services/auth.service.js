@@ -4,14 +4,18 @@ import prisma from '../utils/prisma.js';
 import AppError from '../utils/AppError.js';
 import { formatUser } from '../utils/helpers.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'queueless-default-jwt-secret-key-32chars';
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+import { JWT_SECRET, JWT_EXPIRES_IN } from '../config/env.js';
+
+const SELF_SERVICE_ROLES = ['CUSTOMER', 'BUSINESS_ADMIN'];
+// Used to burn the same CPU time for unknown emails so login timing doesn't reveal accounts.
+const DUMMY_HASH = bcrypt.hashSync('queueless-dummy-password', 10);
 
 /**
  * Generate JWT token for a user.
  */
 const generateToken = (userId) => {
   return jwt.sign({ userId }, JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: JWT_EXPIRES_IN,
   });
 };
@@ -20,6 +24,10 @@ const generateToken = (userId) => {
  * Register a new user.
  */
 export const register = async ({ name, email, phone, password, role = 'CUSTOMER' }) => {
+  if (!SELF_SERVICE_ROLES.includes(role)) {
+    throw AppError.forbidden('This role cannot be self-assigned');
+  }
+
   const normalizedEmail = email.toLowerCase().trim();
 
   const existingUser = await prisma.user.findUnique({
@@ -39,7 +47,7 @@ export const register = async ({ name, email, phone, password, role = 'CUSTOMER'
       email: normalizedEmail,
       phone: phone ? phone.trim() : null,
       passwordHash,
-      role: role || 'CUSTOMER',
+      role,
     },
     select: {
       id: true,
@@ -80,6 +88,7 @@ export const login = async ({ email, password }) => {
   });
 
   if (!user) {
+    await bcrypt.compare(password, DUMMY_HASH);
     throw AppError.unauthorized('Invalid email or password');
   }
 

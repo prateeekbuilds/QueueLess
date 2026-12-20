@@ -1,0 +1,22 @@
+# Render blueprint: backend API + Socket.io (needs a long-lived server, so NOT Vercel serverless).
+# Frontend (client/) deploys to Vercel; see README > Deployment.
+services:
+  - type: web
+    name: queueless-api
+    runtime: node
+    plan: free
+    buildCommand: cd server && npm install && npx prisma generate --schema=../prisma/schema.prisma
+    # db push keeps the schema in sync until you adopt `prisma migrate` (see README)
+    startCommand: cd server && npx prisma db push --schema=../prisma/schema.prisma --skip-generate && node src/app.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata

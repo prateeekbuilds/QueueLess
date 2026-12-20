@@ -1,6 +1,23 @@
 import { Server as SocketIOServer } from 'socket.io';
+import { corsOriginCallback } from '../config/env.js';
 
 let io = null;
+
+// Room ids are cuids; reject anything else so clients can't spam arbitrary room names.
+const isValidId = (id) => typeof id === 'string' && /^[a-z0-9]{10,40}$/i.test(id);
+
+/**
+ * Broadcast payloads go to a PUBLIC room (customers watch queues anonymously), so they must
+ * never carry personal data. Clients only use these events as a "refetch now" signal.
+ */
+const sanitize = (payload = {}) => {
+  const { entry, queue, ...rest } = payload;
+  return {
+    ...rest,
+    ...(entry && { entry: { tokenNumber: entry.tokenNumber, status: entry.status } }),
+    ...(queue && { queue: { id: queue.id, status: queue.status } }),
+  };
+};
 
 /**
  * Initialize Socket.io instance with the HTTP server.
@@ -10,7 +27,7 @@ let io = null;
 export const initializeSocket = (httpServer) => {
   io = new SocketIOServer(httpServer, {
     cors: {
-      origin: (origin, callback) => callback(null, true),
+      origin: corsOriginCallback,
       methods: ['GET', 'POST'],
       credentials: true,
     },
@@ -18,28 +35,24 @@ export const initializeSocket = (httpServer) => {
   });
 
   io.on('connection', (socket) => {
-    console.log(`⚡ Socket connected: ${socket.id}`);
 
     // Join a specific queue room
     socket.on('join-queue-room', (queueId) => {
-      if (queueId) {
+      if (isValidId(queueId)) {
         const roomName = `queue:${queueId}`;
         socket.join(roomName);
-        console.log(`👥 Socket ${socket.id} joined room ${roomName}`);
       }
     });
 
     // Leave a specific queue room
     socket.on('leave-queue-room', (queueId) => {
-      if (queueId) {
+      if (isValidId(queueId)) {
         const roomName = `queue:${queueId}`;
         socket.leave(roomName);
-        console.log(`👋 Socket ${socket.id} left room ${roomName}`);
       }
     });
 
     socket.on('disconnect', (reason) => {
-      console.log(`🔌 Socket disconnected: ${socket.id} (${reason})`);
     });
   });
 
@@ -62,7 +75,7 @@ export const getIO = () => {
 export const emitQueueUpdate = (queueId, payload) => {
   if (io && queueId) {
     const roomName = `queue:${queueId}`;
-    io.to(roomName).emit('queue:updated', payload);
+    io.to(roomName).emit('queue:updated', sanitize(payload));
   }
 };
 
@@ -74,7 +87,7 @@ export const emitQueueUpdate = (queueId, payload) => {
 export const emitEntryUpdate = (queueId, payload) => {
   if (io && queueId) {
     const roomName = `queue:${queueId}`;
-    io.to(roomName).emit('entry:updated', payload);
+    io.to(roomName).emit('entry:updated', sanitize(payload));
   }
 };
 
