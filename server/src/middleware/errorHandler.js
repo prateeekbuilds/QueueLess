@@ -58,7 +58,7 @@ const handlePrismaError = (err) => {
  * @returns {AppError}
  */
 const handleZodError = (err) => {
-  const messages = err.errors.map((issue) => {
+  const messages = (err.issues || err.errors).map((issue) => {
     const path = issue.path.length ? issue.path.join('.') : 'input';
     return `${path}: ${issue.message}`;
   });
@@ -131,6 +131,11 @@ const errorHandler = (err, req, res, _next) => {
     error = new AppError('Invalid JSON in request body', 400);
   }
 
+  // ---- Request body over the size limit ---------------------------------------
+  else if (err.type === 'entity.too.large') {
+    error = new AppError('Request body is too large', 413);
+  }
+
   // ---- Fallback for non-AppError instances ----------------------------------
   if (!(error instanceof AppError)) {
     error = new AppError(
@@ -141,7 +146,8 @@ const errorHandler = (err, req, res, _next) => {
   }
 
   const statusCode = error.statusCode || 500;
-  const isDev = process.env.NODE_ENV !== 'production';
+  // Debug details are opt-in: a forgotten NODE_ENV must never leak stack traces.
+  const isDev = process.env.NODE_ENV === 'development';
 
   // Log unexpected (non-operational) errors so they surface in monitoring
   if (!error.isOperational) {

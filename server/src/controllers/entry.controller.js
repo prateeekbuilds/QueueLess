@@ -46,8 +46,7 @@ export const getEntryStatus = async (req, res, next) => {
 
 export const leaveQueue = async (req, res, next) => {
   try {
-    const customerId = req.user ? req.user.id : null;
-    const entry = await entryService.leaveQueue(req.params.id, customerId);
+    const entry = await entryService.leaveQueue(req.params.id, req.user || null);
     res.status(200).json({
       success: true,
       message: 'Successfully left the queue',
@@ -60,7 +59,7 @@ export const leaveQueue = async (req, res, next) => {
 
 export const callNext = async (req, res, next) => {
   try {
-    const entry = await entryService.callNext(req.params.id, req.user.id);
+    const entry = await entryService.callNext(req.params.id, req.user);
     res.status(200).json({
       success: true,
       message: 'Customer called',
@@ -73,7 +72,7 @@ export const callNext = async (req, res, next) => {
 
 export const skipEntry = async (req, res, next) => {
   try {
-    const entry = await entryService.skipEntry(req.params.id, req.user.id);
+    const entry = await entryService.skipEntry(req.params.id, req.user);
     res.status(200).json({
       success: true,
       message: 'Customer skipped',
@@ -99,7 +98,7 @@ export const startService = async (req, res, next) => {
 
 export const completeService = async (req, res, next) => {
   try {
-    const entry = await entryService.completeService(req.params.id, req.user.id);
+    const entry = await entryService.completeService(req.params.id, req.user);
     res.status(200).json({
       success: true,
       message: 'Service completed',

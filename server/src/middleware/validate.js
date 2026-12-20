@@ -28,7 +28,7 @@ export const validate = (schema) => {
     const result = schema.safeParse(req.body);
 
     if (!result.success) {
-      const messages = result.error.errors.map((issue) => {
+      const messages = (result.error.issues || result.error.errors).map((issue) => {
         const path = issue.path.length ? issue.path.join('.') : 'input';
         return `${path}: ${issue.message}`;
       });

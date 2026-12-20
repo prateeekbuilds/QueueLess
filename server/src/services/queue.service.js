@@ -2,6 +2,7 @@ import prisma from '../utils/prisma.js';
 import AppError from '../utils/AppError.js';
 import { emitQueueUpdate } from '../socket/index.js';
 import { calculateEstimatedWaitTime } from './waitTime.service.js';
+import { assertBusinessAccess, assertQueueAccess } from '../utils/access.js';
 
 export const createQueue = async ({ businessId, name, description, averageServiceTime = 5, maxCapacity = 100 }, userId, userRole) => {
   const business = await prisma.business.findUnique({
@@ -31,7 +32,9 @@ export const createQueue = async ({ businessId, name, description, averageServic
   return queue;
 };
 
-export const getQueueById = async (queueId) => {
+export const getQueueById = async (queueId, user) => {
+  await assertQueueAccess(queueId, user);
+
   const queue = await prisma.queue.findUnique({
     where: { id: queueId },
     include: {
@@ -202,7 +205,9 @@ export const resumeQueue = async (queueId, userId, userRole) => {
   return updated;
 };
 
-export const getQueuesByBusiness = async (businessId) => {
+export const getQueuesByBusiness = async (businessId, user) => {
+  await assertBusinessAccess(businessId, user);
+
   const queues = await prisma.queue.findMany({
     where: { businessId },
     include: {

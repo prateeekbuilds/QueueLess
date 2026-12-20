@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import entryController from '../controllers/entry.controller.js';
 import { authenticate } from '../middleware/auth.js';
 import { authorize } from '../middleware/authorize.js';
 import { validate } from '../middleware/validate.js';
 import prisma from '../utils/prisma.js';
+import { JWT_SECRET } from '../config/env.js';
 
 const router = Router();
 
@@ -19,8 +21,7 @@ const optionalAuth = async (req, res, next) => {
   if (!token) return next();
 
   try {
-    const jwtSecret = process.env.JWT_SECRET || 'queueless-default-jwt-secret-key-32chars';
-    const decoded = jwt.verify(token, jwtSecret);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
       select: { id: true, name: true, email: true, role: true },
@@ -33,14 +34,23 @@ const optionalAuth = async (req, res, next) => {
 };
 
 const joinQueueSchema = z.object({
-  customerName: z.string().trim().min(1, 'Name is required'),
-  customerPhone: z.string().trim().optional().nullable(),
+  customerName: z.string().trim().min(1, 'Name is required').max(80, 'Name is too long'),
+  customerPhone: z.string().trim().max(20, 'Phone number is too long').optional().nullable(),
+});
+
+// Anonymous endpoints that create data get their own, tighter limiter on top of the global one.
+const joinLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many join attempts, please try again shortly' },
 });
 
 // -----------------------------------------------------------------------------
 // CUSTOMER ENDPOINTS (Public / Guest accessible)
 // -----------------------------------------------------------------------------
-router.post('/queues/:id/join', optionalAuth, validate(joinQueueSchema), entryController.joinQueue);
+router.post('/queues/:id/join', joinLimiter, optionalAuth, validate(joinQueueSchema), entryController.joinQueue);
 router.get('/queues/:id/status', entryController.getQueueStatus);
 router.get('/entries/:id', entryController.getEntryStatus);
 router.delete('/entries/:id', optionalAuth, entryController.leaveQueue);

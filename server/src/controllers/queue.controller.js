@@ -15,7 +15,7 @@ export const createQueue = async (req, res, next) => {
 
 export const getQueueById = async (req, res, next) => {
   try {
-    const queue = await queueService.getQueueById(req.params.id);
+    const queue = await queueService.getQueueById(req.params.id, req.user);
     res.status(200).json({
       success: true,
       data: { queue },
@@ -84,7 +84,7 @@ export const resumeQueue = async (req, res, next) => {
 
 export const getQueuesByBusiness = async (req, res, next) => {
   try {
-    const queues = await queueService.getQueuesByBusiness(req.params.businessId);
+    const queues = await queueService.getQueuesByBusiness(req.params.businessId, req.user);
     res.status(200).json({
       success: true,
       data: { queues },

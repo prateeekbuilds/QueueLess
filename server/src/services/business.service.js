@@ -1,5 +1,6 @@
 import prisma from '../utils/prisma.js';
 import AppError from '../utils/AppError.js';
+import { assertBusinessAccess } from '../utils/access.js';
 
 export const createBusiness = async ({ name, category, address, ownerId }) => {
   const business = await prisma.business.create({
@@ -25,6 +26,8 @@ export const createBusiness = async ({ name, category, address, ownerId }) => {
 };
 
 export const getBusinessById = async (businessId, userId, userRole) => {
+  await assertBusinessAccess(businessId, { id: userId, role: userRole });
+
   const business = await prisma.business.findUnique({
     where: { id: businessId },
     include: {
@@ -183,6 +186,8 @@ export const addStaff = async (businessId, requesterId, requesterRole, { email }
 };
 
 export const getStaff = async (businessId, userId, userRole) => {
+  await assertBusinessAccess(businessId, { id: userId, role: userRole });
+
   const staff = await prisma.staff.findMany({
     where: { businessId },
     include: {
