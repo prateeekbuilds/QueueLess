@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   XCircle,
-  ArrowLeft,
-  Building,
   RefreshCw,
   Sparkles,
   LogOut,
@@ -20,7 +18,17 @@ import Badge from '../../components/common/Badge';
 import Alert from '../../components/common/Alert';
 import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
+import Logo from '../../components/common/Logo';
 import useTurnAlerts from '../../hooks/useTurnAlerts';
+
+// Page frame. Kept at module level so it is not re-created on every render.
+function Shell({ children }) {
+  return (
+    <div className="min-h-screen bg-dots bg-gray-50 flex flex-col p-4 sm:p-6" style={{ '--ticket-bg': '#FAF8F3' }}>
+      {children}
+    </div>
+  );
+}
 
 export default function QueueStatusPage() {
   const { queueId, entryId } = useParams();
@@ -33,6 +41,7 @@ export default function QueueStatusPage() {
   const [error, setError] = useState('');
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
 
   // Fetch entry status
   const fetchEntry = useCallback(
@@ -87,12 +96,13 @@ export default function QueueStatusPage() {
   const handleLeaveQueue = async () => {
     try {
       setLeaving(true);
+      setLeaveError('');
       await queueService.leaveQueue(entryId);
       localStorage.removeItem(`queueless_entry_${queueId}`);
       setLeaveModalOpen(false);
       await fetchEntry();
     } catch (err) {
-      alert(err.message || 'Failed to leave the queue');
+      setLeaveError(err.message || 'Failed to leave the queue');
     } finally {
       setLeaving(false);
     }
@@ -100,34 +110,38 @@ export default function QueueStatusPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="text-center">
-          <Spinner size="lg" className="text-blue-600 mb-3" />
-          <p className="text-sm font-medium text-gray-600">Retrieving your live token...</p>
+      <Shell>
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <Spinner size="lg" className="text-brand-500 mb-3" />
+            <p className="text-sm font-semibold text-gray-600">Fetching your live token...</p>
+          </div>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   if (error && !entry) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-gray-200 shadow-xl text-center">
-          <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-900">Unable to Load Token</h2>
-          <p className="text-sm text-gray-600 mt-2">{error}</p>
-          <div className="mt-6 flex gap-3">
-            <Button variant="secondary" className="w-full" onClick={() => fetchEntry(true)}>
-              Retry
-            </Button>
-            <Link to={`/queue/${queueId}/join`} className="w-full">
-              <Button variant="primary" className="w-full">
-                Join Again
+      <Shell>
+        <div className="flex-1 flex items-center justify-center">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 border-2 border-gray-900 shadow-pop text-center">
+            <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto mb-4" />
+            <h2 className="text-2xl font-extrabold text-gray-900">Can't load this token</h2>
+            <p className="text-sm text-gray-600 mt-2">{error}</p>
+            <div className="mt-6 flex gap-3">
+              <Button variant="secondary" className="w-full" onClick={() => fetchEntry(true)}>
+                Retry
               </Button>
-            </Link>
+              <Link to={`/queue/${queueId}/join`} className="w-full">
+                <Button variant="primary" className="w-full">
+                  Join again
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      </Shell>
     );
   }
 
@@ -142,241 +156,244 @@ export default function QueueStatusPage() {
   const businessName = entry?.queue?.business?.name || 'Business';
   const queueName = entry?.queue?.name || 'General Queue';
 
-  return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-between p-4 sm:p-6 md:p-8">
-      <div className="max-w-md w-full mx-auto space-y-5">
-        {/* Top Header Card */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-            <Building className="w-4 h-4 text-blue-600" />
-            <span className="truncate">{businessName}</span>
-          </div>
+  const ahead = entry.peopleAhead ?? 0;
+  const dotCount = Math.min(ahead, 8);
+  const extraAhead = ahead - dotCount;
 
+  const statusLabel = {
+    WAITING: 'Waiting',
+    CALLED: 'Called',
+    SERVING: 'Being served',
+    SERVED: 'Done',
+    SKIPPED: 'Skipped',
+    CANCELLED: 'Left queue',
+  }[status] || status;
+
+  return (
+    <Shell>
+      <div className="max-w-md w-full mx-auto space-y-5 flex-1">
+        {/* Top bar */}
+        <div className="flex items-center justify-between">
+          <Logo markClass="w-8 h-8" textClass="text-gray-900 text-lg" />
           <button
             onClick={() => fetchEntry(true)}
             disabled={refreshing}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-gray-600 bg-white border border-gray-200 shadow-xs hover:bg-gray-50 active:scale-95 transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-gray-900 bg-white border-2 border-gray-900 hover:bg-gray-100 active:scale-95 transition-all"
           >
-            <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
-            <span>{refreshing ? 'Syncing...' : 'Sync'}</span>
+            <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>{refreshing ? 'Syncing' : 'Refresh'}</span>
           </button>
         </div>
 
-        {/* Offer alerts while waiting so the customer doesn't have to keep the screen on */}
+        {/* Alerts opt-in */}
         {alerts.canAsk && entry.status === 'WAITING' && (
           <button
             onClick={alerts.enable}
-            className="w-full flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 active:scale-[0.99] transition-all"
+            className="w-full flex items-center justify-center gap-2 rounded-2xl border-2 border-gray-900 bg-signal-400 px-4 py-3.5 text-sm font-bold text-gray-900 shadow-pop-sm hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all"
           >
             <Bell className="w-4 h-4" />
-            Alert me when it's almost my turn
+            Buzz me when it's almost my turn
           </button>
         )}
 
-        {/* CALLED Call-to-action Notification Banner */}
+        {/* CALLED */}
         {isCalled && (
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl p-6 shadow-xl text-center animate-bounce duration-1000">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white/20 backdrop-blur-md mb-2">
-              <Bell className="w-6 h-6 text-white animate-wiggle" />
+          <div className="relative overflow-hidden rounded-3xl border-2 border-gray-900 bg-brand-500 p-7 text-center text-white shadow-pop">
+            <div className="relative mx-auto mb-3 w-14 h-14">
+              <span className="absolute inset-0 rounded-full bg-white/40 animate-ring" />
+              <span className="relative flex w-14 h-14 items-center justify-center rounded-full bg-white text-brand-600">
+                <Bell className="w-7 h-7 animate-wiggle" />
+              </span>
             </div>
-            <h2 className="text-2xl font-black tracking-tight">IT'S YOUR TURN!</h2>
-            <p className="mt-1 text-blue-100 text-sm font-medium">
-              Token <span className="font-bold underline">#{entry.tokenNumber}</span> has been called.
-              Please proceed to the counter immediately.
+            <h2 className="font-display text-4xl font-extrabold tracking-tight">It's your turn!</h2>
+            <p className="mt-2 text-sm font-medium text-white/90">
+              Token <span className="font-mono font-bold">#{entry.tokenNumber}</span> was called. Please head to the counter now.
             </p>
           </div>
         )}
 
-        {/* SERVING Notice */}
+        {/* SERVING */}
         {isServing && (
-          <div className="bg-emerald-600 text-white rounded-2xl p-5 shadow-lg text-center">
-            <div className="inline-flex items-center gap-2 font-bold text-base">
+          <div className="rounded-3xl border-2 border-gray-900 bg-signal-400 p-6 text-center text-gray-900 shadow-pop">
+            <div className="inline-flex items-center gap-2 font-display font-extrabold text-xl">
               <Sparkles className="w-5 h-5" />
-              <span>You are currently being served</span>
+              You're being served
             </div>
-            <p className="text-xs text-emerald-100 mt-1">
-              Please present your token #{entry.tokenNumber} to the staff.
+            <p className="text-sm mt-1 font-medium text-gray-800">
+              Show token <span className="font-mono font-bold">#{entry.tokenNumber}</span> to the staff.
             </p>
           </div>
         )}
 
-        {/* SERVED Notice */}
+        {/* SERVED */}
         {isServed && (
-          <div className="bg-white rounded-2xl p-6 border border-emerald-200 text-center shadow-md">
+          <div className="bg-white rounded-3xl p-7 border-2 border-gray-900 text-center shadow-pop">
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2" />
-            <h3 className="text-xl font-bold text-gray-900">Service Completed</h3>
-            <p className="text-sm text-gray-500 mt-1">Thank you for visiting {businessName}!</p>
+            <h3 className="font-display text-2xl font-extrabold text-gray-900">All done!</h3>
+            <p className="text-sm text-gray-500 mt-1">Thanks for visiting {businessName}.</p>
             <div className="mt-5">
               <Link to={`/queue/${queueId}/join`}>
                 <Button variant="secondary" className="w-full">
-                  Join Another Queue
+                  Join another queue
                 </Button>
               </Link>
             </div>
           </div>
         )}
 
-        {/* SKIPPED Notice */}
+        {/* SKIPPED */}
         {isSkipped && (
-          <div className="bg-white rounded-2xl p-6 border border-rose-200 text-center shadow-md">
+          <div className="bg-white rounded-3xl p-7 border-2 border-gray-900 text-center shadow-pop">
             <XCircle className="w-12 h-12 text-rose-500 mx-auto mb-2" />
-            <h3 className="text-xl font-bold text-gray-900">Token Was Skipped</h3>
+            <h3 className="font-display text-2xl font-extrabold text-gray-900">Token skipped</h3>
             <p className="text-sm text-gray-500 mt-1">
-              Your token #{entry.tokenNumber} was called but skipped. Please contact counter staff or rejoin the queue.
+              Token #{entry.tokenNumber} was called but skipped. Talk to the counter staff or rejoin the queue.
             </p>
             <div className="mt-5">
               <Link to={`/queue/${queueId}/join`}>
-                <Button variant="primary" className="w-full">
-                  Rejoin Queue
+                <Button variant="accent" className="w-full">
+                  Rejoin queue
                 </Button>
               </Link>
             </div>
           </div>
         )}
 
-        {/* CANCELLED Notice */}
+        {/* CANCELLED */}
         {isCancelled && (
-          <div className="bg-white rounded-2xl p-6 border border-gray-200 text-center shadow-md">
+          <div className="bg-white rounded-3xl p-7 border-2 border-gray-900 text-center shadow-pop">
             <LogOut className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-            <h3 className="text-xl font-bold text-gray-900">Queue Left</h3>
-            <p className="text-sm text-gray-500 mt-1">You have left this queue.</p>
+            <h3 className="font-display text-2xl font-extrabold text-gray-900">You left the queue</h3>
+            <p className="text-sm text-gray-500 mt-1">Changed your mind? You can take a new token any time.</p>
             <div className="mt-5">
               <Link to={`/queue/${queueId}/join`}>
-                <Button variant="primary" className="w-full">
-                  Join Again
+                <Button variant="accent" className="w-full">
+                  Join again
                 </Button>
               </Link>
             </div>
           </div>
         )}
 
-        {/* Main Digital Token Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200/90 shadow-xl text-center relative overflow-hidden">
-          {/* Subtle background decoration */}
-          <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-blue-500 to-indigo-600" />
+        {/* Token ticket */}
+        <div className={`ticket rounded-3xl border-2 border-gray-900 shadow-pop px-6 pt-6 pb-7 text-center ${isServed || isCancelled || isSkipped ? 'opacity-60' : ''}`} style={{ '--cut': (isWaiting || isCalled) ? '57%' : '70%' }}>
+          <div className="flex items-start justify-between text-left gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">{businessName}</p>
+              <p className="font-display font-extrabold text-lg text-gray-900 leading-tight truncate">{queueName}</p>
+            </div>
+            <Badge
+              variant={isCalled ? 'primary' : isServing ? 'live' : isWaiting ? 'warning' : isSkipped ? 'error' : 'default'}
+              size="md"
+              dot
+            >
+              {statusLabel}
+            </Badge>
+          </div>
 
-          <p className="text-xs uppercase font-bold tracking-widest text-gray-400 mt-1">
-            {queueName}
+          <p className="mt-7 text-[10px] font-bold uppercase tracking-[0.25em] text-gray-400">Your token</p>
+          <p className="font-mono font-bold text-gray-900 leading-none text-[5.5rem] sm:text-[6.5rem] tracking-tight">
+            <span className="text-brand-500">#</span>
+            {entry.tokenNumber}
           </p>
+          <p className="mt-2 text-sm font-semibold text-gray-600">{entry.customerName || 'Guest'}</p>
 
-          {/* Large Token Badge */}
-          <div className="my-6">
-            <div className="inline-flex flex-col items-center justify-center w-36 h-36 sm:w-40 sm:h-40 rounded-3xl bg-gradient-to-b from-blue-50 to-indigo-50 border-2 border-blue-200/80 shadow-inner">
-              <span className="text-xs uppercase font-semibold text-blue-600 tracking-wider">
-                Your Token
-              </span>
-              <span className="text-5xl sm:text-6xl font-black text-gray-900 tracking-tight mt-1">
-                #{entry.tokenNumber}
-              </span>
-            </div>
-          </div>
-
-          {/* Customer Name & Status Badge */}
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-gray-900">{entry.customerName || 'Guest'}</p>
-            <div>
-              <Badge
-                variant={
-                  isCalled
-                    ? 'primary'
-                    : isServing
-                    ? 'success'
-                    : isWaiting
-                    ? 'warning'
-                    : isSkipped
-                    ? 'error'
-                    : 'default'
-                }
-                size="lg"
-                dot
-              >
-                {status}
-              </Badge>
-            </div>
-          </div>
-
-          {/* Live Position Metrics (Shown while waiting or called) */}
-          {(isWaiting || isCalled) && (
-            <div className="mt-8 pt-6 border-t border-gray-100 grid grid-cols-2 gap-4 text-left">
-              <div className="bg-slate-50 p-3.5 rounded-xl border border-gray-100">
-                <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                  <Users className="w-3.5 h-3.5 text-blue-600" />
-                  <span>People Ahead</span>
+          {/* Perforation spacer + live stats */}
+          <div className={(isWaiting || isCalled) ? 'mt-14 pt-5 border-t-2 border-dashed border-gray-300 text-left' : 'mt-10'}>
+            {(isWaiting || isCalled) && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-gray-100 p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+                      <Users className="w-3.5 h-3.5" />
+                      People ahead
+                    </div>
+                    <div className="font-display text-4xl font-extrabold text-gray-900 mt-1">{ahead}</div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-100 p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+                      <Clock className="w-3.5 h-3.5" />
+                      Est. wait
+                    </div>
+                    <div className="font-display text-4xl font-extrabold text-gray-900 mt-1">
+                      ~{entry.estimatedWaitMinutes ?? 0}
+                      <span className="text-xl">m</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-2xl font-black text-gray-900 mt-1">
-                  {entry.peopleAhead ?? 0}
+
+                {/* Queue dots */}
+                <div className="mt-5 flex items-center gap-1.5 flex-wrap" aria-label={`${ahead} people ahead of you`}>
+                  {Array.from({ length: dotCount }).map((_, i) => (
+                    <span key={i} className="w-3.5 h-3.5 rounded-full bg-gray-300" />
+                  ))}
+                  {extraAhead > 0 && <span className="text-xs font-bold text-gray-500">+{extraAhead}</span>}
+                  <span className="relative ml-1 flex w-5 h-5">
+                    {isWaiting && <span className="absolute inset-0 rounded-full bg-brand-500/50 animate-ring" />}
+                    <span className="relative w-5 h-5 rounded-full bg-brand-500 border-2 border-gray-900" />
+                  </span>
+                  <span className="text-xs font-bold text-gray-900">You</span>
                 </div>
-                <p className="text-[11px] text-gray-400 mt-0.5">in front of you</p>
+              </>
+            )}
+
+            {entry.currentlyServingToken && (
+              <div className="mt-5 flex items-center justify-between rounded-2xl border-2 border-gray-900 bg-white px-4 py-3 text-sm">
+                <span className="font-semibold text-gray-600">Now serving</span>
+                <span className="font-mono font-bold text-lg text-gray-900">#{entry.currentlyServingToken}</span>
               </div>
-
-              <div className="bg-slate-50 p-3.5 rounded-xl border border-gray-100">
-                <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                  <Clock className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Est. Wait</span>
-                </div>
-                <div className="text-2xl font-black text-gray-900 mt-1">
-                  ~{entry.estimatedWaitMinutes ?? 0}m
-                </div>
-                <p className="text-[11px] text-gray-400 mt-0.5">live calculation</p>
-              </div>
-            </div>
-          )}
-
-          {/* Currently serving banner */}
-          {entry.currentlyServingToken && (
-            <div className="mt-4 p-3 bg-blue-50/60 rounded-xl border border-blue-100 flex items-center justify-between text-xs">
-              <span className="text-blue-900 font-medium">Currently Serving Counter:</span>
-              <span className="font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">
-                #{entry.currentlyServingToken}
-              </span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Action Button: Leave Queue (Only for WAITING / CALLED) */}
         {(isWaiting || isCalled) && (
-          <div className="pt-2">
+          <div>
             <Button
               variant="ghost"
               size="sm"
               className="w-full text-gray-500 hover:text-rose-600 hover:bg-rose-50"
               onClick={() => setLeaveModalOpen(true)}
             >
-              Leave Queue
+              Leave queue
             </Button>
           </div>
         )}
       </div>
 
-      {/* Footer reassurance */}
-      <div className="text-center text-xs text-gray-400 pt-6">
-        <p>Live status connects automatically via WebSocket.</p>
-        <p className="mt-0.5">Keep this tab open or bookmark this page to track your place.</p>
+      <div className="text-center text-xs text-gray-500 pt-8 pb-2">
+        <p className="inline-flex items-center gap-1.5 font-semibold">
+          <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
+          {isConnected ? 'Live: this page updates by itself' : 'Reconnecting...'}
+        </p>
+        <p className="mt-1">Bookmark this page to get back to your place.</p>
       </div>
 
-      {/* Confirmation Modal for Leaving Queue */}
       <Modal
         isOpen={leaveModalOpen}
         onClose={() => setLeaveModalOpen(false)}
-        title="Leave Virtual Queue?"
-        subtitle="You will forfeit your token position in line."
+        title="Leave the queue?"
+        subtitle="You'll lose your place in line."
         footer={
           <>
             <Button variant="secondary" onClick={() => setLeaveModalOpen(false)} disabled={leaving}>
-              Stay in Queue
+              Stay in queue
             </Button>
             <Button variant="danger" loading={leaving} onClick={handleLeaveQueue}>
-              Yes, Leave Queue
+              Yes, leave
             </Button>
           </>
         }
       >
         <p className="text-sm text-gray-600">
-          Are you sure you want to cancel token <strong>#{entry?.tokenNumber}</strong>? If you leave,
-          you will need to take a new token at the end of the line.
+          Cancel token <strong className="font-mono">#{entry?.tokenNumber}</strong>? If you leave, a new token goes
+          to the back of the line.
         </p>
+        {leaveError && (
+          <Alert type="error" className="mt-4">
+            {leaveError}
+          </Alert>
+        )}
       </Modal>
-    </div>
+    </Shell>
   );
 }
-

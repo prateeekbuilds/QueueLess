@@ -75,19 +75,11 @@ export default function App() {
             />
             <Route
               path="/login"
-              element={
-                <PublicLayout>
-                  <Login />
-                </PublicLayout>
-              }
+              element={<Login />}
             />
             <Route
               path="/register"
-              element={
-                <PublicLayout>
-                  <Register />
-                </PublicLayout>
-              }
+              element={<Register />}
             />
 
             {/* Customer Queue Endpoints (No authentication required to join/view) */}

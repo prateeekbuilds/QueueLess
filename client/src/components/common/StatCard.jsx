@@ -13,48 +13,37 @@ export default function StatCard({
   className = '',
 }) {
   const colorMap = {
-    blue: {
-      bg: 'bg-blue-50',
-      text: 'text-blue-600',
-    },
-    emerald: {
-      bg: 'bg-emerald-50',
-      text: 'text-emerald-600',
-    },
-    amber: {
-      bg: 'bg-amber-50',
-      text: 'text-amber-600',
-    },
-    purple: {
-      bg: 'bg-purple-50',
-      text: 'text-purple-600',
-    },
+    blue: { chip: 'bg-brand-100 text-brand-700', bar: 'bg-brand-500' },
+    emerald: { chip: 'bg-emerald-100 text-emerald-700', bar: 'bg-emerald-500' },
+    amber: { chip: 'bg-amber-100 text-amber-800', bar: 'bg-amber-400' },
+    purple: { chip: 'bg-violet-100 text-violet-700', bar: 'bg-violet-500' },
   };
 
-  const selectedColor = colorMap[color] || colorMap.blue;
+  const selected = colorMap[color] || colorMap.blue;
 
   return (
     <div
       className={clsx(
-        'bg-white rounded-xl border border-gray-200/80 p-5 shadow-sm transition-all hover:shadow-md',
+        'relative bg-white rounded-2xl border border-gray-200 p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-lift overflow-hidden',
         className
       )}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{title}</span>
+      <span className={clsx('absolute left-0 top-5 bottom-5 w-1 rounded-r-full', selected.bar)} />
+      <div className="flex items-center justify-between pl-2">
+        <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">{title}</span>
         {Icon && (
-          <div className={clsx('w-9 h-9 rounded-lg flex items-center justify-center', selectedColor.bg, selectedColor.text)}>
-            <Icon className="w-5 h-5" />
+          <div className={clsx('w-9 h-9 rounded-xl flex items-center justify-center', selected.chip)}>
+            <Icon className="w-[18px] h-[18px]" />
           </div>
         )}
       </div>
 
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl font-bold text-gray-900 tracking-tight">{value}</span>
+      <div className="mt-3 pl-2 flex items-baseline gap-2">
+        <span className="text-3xl font-extrabold text-gray-900 tracking-tight font-display">{value}</span>
         {trendValue && (
           <span
             className={clsx(
-              'inline-flex items-center text-xs font-medium',
+              'inline-flex items-center text-xs font-semibold',
               trend === 'up' ? 'text-emerald-600' : 'text-rose-600'
             )}
           >
@@ -68,8 +57,7 @@ export default function StatCard({
         )}
       </div>
 
-      {subtitle && <p className="mt-1 text-xs text-gray-500">{subtitle}</p>}
+      {subtitle && <p className="mt-1 pl-2 text-xs text-gray-500">{subtitle}</p>}
     </div>
   );
 }
-
